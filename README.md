@@ -5,9 +5,9 @@ Next.js app with Prisma, PostgreSQL, Tailwind CSS and shadcn/ui.
 ## Setup
 
 ```bash
-npm install
 cp .env.example .env
 docker compose up -d        # PostgreSQL
+npm install
 npx prisma migrate dev      # create tables
 npm run dev
 ```
