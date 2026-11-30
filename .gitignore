@@ -46,3 +46,15 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+
+
+
+
+
+
+# env files (can opt-in for committing if needed)
+.env*
+
+
+!.env.example
