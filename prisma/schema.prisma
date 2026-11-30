@@ -5,11 +5,270 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  schemas  = ["finance"]
 }
 
-model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
+model Account {
+  account_id                                                  Int                @id @default(autoincrement())
+  account_code                                                String?            @unique @db.VarChar
+  account_name                                                String?            @unique @db.VarChar
+  account_description                                         String?            @db.VarChar
+  account_opening_date                                        DateTime?          @db.Date
+  account_group_id                                            Int
+  account_category_id                                         Int
+  display_on_chart                                            Boolean?
+  is_active                                                   Boolean?
+  account_closing_date                                        DateTime?          @db.Date
+  created_at                                                  DateTime           @default(now()) @db.Timestamp(6)
+  updated_at                                                  DateTime           @default(now()) @db.Timestamp(6)
+  user_id                                                     Int?
+  account_category                                            AccountCategory    @relation(fields: [account_category_id], references: [account_category_id])
+  account_group                                               AccountGroup       @relation(fields: [account_group_id], references: [account_group_id])
+  account_balancing                                           AccountBalancing[]
+  account_mapping_account_mapping_control_account_idToaccount AccountMapping[]   @relation("account_mapping_control_account_idToaccount")
+  account_mapping_account_mapping_summary_account_idToaccount AccountMapping[]   @relation("account_mapping_summary_account_idToaccount")
+  billings_billings_bill_account_idToaccount                  Billings[]         @relation("billings_bill_account_idToaccount")
+  billings_billings_item_account_idToaccount                  Billings[]         @relation("billings_item_account_idToaccount")
+  journal_entry_journal_entry_credit_account_idToaccount      JournalEntry[]     @relation("journal_entry_credit_account_idToaccount")
+  journal_entry_journal_entry_debit_account_idToaccount       JournalEntry[]     @relation("journal_entry_debit_account_idToaccount")
+
+  @@map("account")
+  @@schema("finance")
+}
+
+model AccountBalancing {
+  account_balancing_id Int                 @id @default(autoincrement())
+  account_id           Int?
+  balance_date         DateTime?           @db.Date
+  accounting_period_id Int?
+  debit_balance        Float?
+  credit_balance       Float?
+  created_at           DateTime?           @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?           @default(now()) @db.Timestamp(6)
+  balance_type         String?             @db.VarChar
+  account              Account?            @relation(fields: [account_id], references: [account_id], onDelete: Restrict)
+  fy_accounting_period FyAccountingPeriod? @relation(fields: [accounting_period_id], references: [accounting_period_id], onDelete: Restrict)
+
+  @@unique([account_id, balance_date])
+  @@map("account_balancing")
+  @@schema("finance")
+}
+
+model AccountCategory {
+  account_category_id          Int            @id @default(autoincrement())
+  account_category_code        String?        @unique @db.VarChar
+  account_category_name        String?        @unique @db.VarChar
+  account_category_description String?        @db.VarChar
+  account_sub_type_id          Int
+  created_at                   DateTime?      @default(now()) @db.Timestamp(6)
+  updated_at                   DateTime?      @default(now()) @db.Timestamp(6)
+  account                      Account[]
+  account_sub_type             AccountSubType @relation(fields: [account_sub_type_id], references: [account_sub_type_id])
+
+  @@map("account_category")
+  @@schema("finance")
+}
+
+model AccountGroup {
+  account_group_id          Int       @id @default(autoincrement())
+  account_group_code        String?   @unique @db.VarChar
+  account_group_name        String?   @unique @db.VarChar
+  account_group_description String?   @db.VarChar
+  created_at                DateTime? @default(now()) @db.Timestamp(6)
+  updated_at                DateTime? @default(now()) @db.Timestamp(6)
+  account                   Account[]
+
+  @@map("account_group")
+  @@schema("finance")
+}
+
+model AccountMapping {
+  account_mapping_id                                  Int       @id @default(autoincrement())
+  summary_account_id                                  Int
+  control_account_id                                  Int
+  created_at                                          DateTime? @default(now()) @db.Timestamp(6)
+  updated_at                                          DateTime? @default(now()) @db.Timestamp(6)
+  account_account_mapping_control_account_idToaccount Account   @relation("account_mapping_control_account_idToaccount", fields: [control_account_id], references: [account_id], onDelete: NoAction, onUpdate: NoAction)
+  account_account_mapping_summary_account_idToaccount Account   @relation("account_mapping_summary_account_idToaccount", fields: [summary_account_id], references: [account_id])
+
+  @@unique([summary_account_id, control_account_id])
+  @@map("account_mapping")
+  @@schema("finance")
+}
+
+model AccountSubType {
+  account_sub_type_id          Int               @id @default(autoincrement())
+  account_sub_type_code        String?           @unique @db.VarChar
+  account_sub_type_name        String?           @unique @db.VarChar
+  account_sub_type_description String?           @db.VarChar
+  account_type_id              Int
+  created_at                   DateTime?         @default(now()) @db.Timestamp(6)
+  updated_at                   DateTime?         @default(now()) @db.Timestamp(6)
+  account_category             AccountCategory[]
+  account_type                 AccountType       @relation(fields: [account_type_id], references: [account_type_id])
+
+  @@map("account_sub_type")
+  @@schema("finance")
+}
+
+model AccountType {
+  account_type_id          Int              @id @default(autoincrement())
+  account_type_code        String?          @unique @db.VarChar
+  account_type_name        String?          @unique @db.VarChar
+  account_type_description String?          @db.VarChar
+  is_permanent_account     Boolean?
+  created_at               DateTime?        @default(now()) @db.Timestamp(6)
+  updated_at               DateTime?        @default(now()) @db.Timestamp(6)
+  account_sub_type         AccountSubType[]
+
+  @@map("account_type")
+  @@schema("finance")
+}
+
+model Billings {
+  bill_id                                   Int           @id @default(autoincrement())
+  journal_entry_id                          Int?          @unique
+  bill_date                                 DateTime?     @db.Date
+  bill_account_id                           Int?
+  item_account_id                           Int?
+  amount_billed                             Float?
+  amount_paid                               Float?
+  bill_status                               String?       @db.VarChar
+  created_at                                DateTime?     @default(now()) @db.Timestamp(6)
+  updated_at                                DateTime?     @default(now()) @db.Timestamp(6)
+  account_billings_bill_account_idToaccount Account?      @relation("billings_bill_account_idToaccount", fields: [bill_account_id], references: [account_id], onDelete: Restrict)
+  account_billings_item_account_idToaccount Account?      @relation("billings_item_account_idToaccount", fields: [item_account_id], references: [account_id], onDelete: Restrict)
+  journal_entry                             JournalEntry? @relation(fields: [journal_entry_id], references: [journal_entry_id], onDelete: Cascade)
+
+  @@map("billings")
+  @@schema("finance")
+}
+
+model Currency {
+  currency_id            Int            @id @default(autoincrement())
+  currency_symbol        String?        @unique @db.VarChar
+  currency_name          String?        @unique @db.VarChar
+  dollar_conversion_rate Float?
+  is_base_currency       Boolean?
+  created_at             DateTime?      @default(now()) @db.Timestamp(6)
+  updated_at             DateTime?      @default(now()) @db.Timestamp(6)
+  journal_entry          JournalEntry[]
+
+  @@map("currency")
+  @@schema("finance")
+}
+
+model FiscalYear {
+  fiscal_year_id       Int                  @id @default(autoincrement())
+  fiscal_year_code     String?              @unique @db.VarChar
+  fiscal_year_name     String?              @unique @db.VarChar
+  start_date           DateTime?            @db.Date
+  close_date           DateTime?            @db.Date
+  is_closed            Boolean?
+  created_at           DateTime?            @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?            @default(now()) @db.Timestamp(6)
+  fiscal_year_type     String?              @db.VarChar
+  fy_accounting_period FyAccountingPeriod[]
+
+  @@map("fiscal_year")
+  @@schema("finance")
+}
+
+model FyAccountingPeriod {
+  accounting_period_id   Int                @id @default(autoincrement())
+  accounting_period_code String             @db.VarChar
+  accounting_period_name String?            @unique @db.VarChar
+  period_start_date      DateTime?          @db.Date
+  period_close_date      DateTime?          @db.Date
+  is_closed              Boolean?
+  fiscal_year_id         Int
+  created_at             DateTime?          @default(now()) @db.Timestamp(6)
+  updated_at             DateTime?          @default(now()) @db.Timestamp(6)
+  account_balancing      AccountBalancing[]
+  fiscal_year            FiscalYear         @relation(fields: [fiscal_year_id], references: [fiscal_year_id])
+  journal_entry          JournalEntry[]
+
+  @@map("fy_accounting_period")
+  @@schema("finance")
+}
+
+model JournalEntry {
+  journal_entry_id                                 Int                 @id @default(autoincrement())
+  journal_number                                   String?             @db.VarChar
+  transaction_line                                 Int?
+  journal_reference                                String?             @unique @db.VarChar
+  transaction_reference                            String?             @db.VarChar
+  second_reference                                 String?             @db.VarChar
+  journal_type_id                                  Int?
+  accounting_period_id                             Int?
+  transaction_date                                 DateTime?           @db.Date
+  posting_date                                     DateTime?           @db.Date
+  debit_account_id                                 Int?
+  credit_account_id                                Int?
+  currency_id                                      Int?
+  amount                                           Float?
+  reference_person                                 String?             @db.VarChar
+  particulars                                      String?             @db.VarChar
+  user_id                                          Int?
+  is_posted                                        Boolean?
+  created_at                                       DateTime?           @default(now()) @db.Timestamp(6)
+  updated_at                                       DateTime?           @default(now()) @db.Timestamp(6)
+  billings                                         Billings?
+  fy_accounting_period                             FyAccountingPeriod? @relation(fields: [accounting_period_id], references: [accounting_period_id], onDelete: Restrict)
+  account_journal_entry_credit_account_idToaccount Account?            @relation("journal_entry_credit_account_idToaccount", fields: [credit_account_id], references: [account_id], onDelete: Restrict)
+  currency                                         Currency?           @relation(fields: [currency_id], references: [currency_id], onDelete: Restrict)
+  account_journal_entry_debit_account_idToaccount  Account?            @relation("journal_entry_debit_account_idToaccount", fields: [debit_account_id], references: [account_id], onDelete: Restrict)
+  journal_type                                     JournalType?        @relation(fields: [journal_type_id], references: [journal_type_id], onDelete: Restrict)
+
+  @@map("journal_entry")
+  @@schema("finance")
+}
+
+model JournalType {
+  journal_type_id          Int            @id @default(autoincrement())
+  journal_type_code        String?        @unique @db.VarChar
+  journal_type_name        String?        @unique @db.VarChar
+  journal_type_description String?        @db.VarChar
+  created_at               DateTime?      @default(now()) @db.Timestamp(6)
+  updated_at               DateTime?      @default(now()) @db.Timestamp(6)
+  journal_entry            JournalEntry[]
+
+  @@map("journal_type")
+  @@schema("finance")
+}
+
+model SupplierData {
+  supplier_data_id       Int           @id @default(autoincrement())
+  supplier_code          String?       @db.VarChar
+  supplier_name          String?       @db.VarChar
+  tin_business_number    String?       @db.VarChar
+  supplier_type_id       Int?
+  joining_date           DateTime?     @db.Date
+  email_address          String?       @db.VarChar
+  telephone              String?       @db.VarChar
+  other_telephone        String?       @db.VarChar
+  physical_address       String?       @db.VarChar
+  postal_address         String?       @db.VarChar
+  additional_information String?       @db.VarChar
+  created_at             DateTime?     @default(now()) @db.Timestamp(6)
+  updated_at             DateTime?     @default(now()) @db.Timestamp(6)
+  is_active              Boolean?      @default(true)
+  supplier_type          SupplierType? @relation(fields: [supplier_type_id], references: [supplier_type_id], onDelete: Restrict)
+
+  @@unique([supplier_code, supplier_name])
+  @@map("supplier_data")
+  @@schema("finance")
+}
+
+model SupplierType {
+  supplier_type_id   Int            @id @default(autoincrement())
+  supplier_type_code String?        @unique @db.VarChar
+  supplier_type_name String?        @unique @db.VarChar
+  description        String?        @db.VarChar
+  created_at         DateTime?      @default(now()) @db.Timestamp(6)
+  updated_at         DateTime?      @default(now()) @db.Timestamp(6)
+  supplier_data      SupplierData[]
+
+  @@map("supplier_type")
+  @@schema("finance")
 }
